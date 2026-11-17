@@ -1,0 +1,173 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-terminal-bg text-terminal-text antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, rgba(37, 211, 164, 0.06), transparent 60%),
+    radial-gradient(1000px 500px at 95% 0%, rgba(74, 168, 255, 0.05), transparent 55%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(37, 211, 164, 0.25);
+  color: #ecfff9;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #253244 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #253244;
+  border-radius: 999px;
+  border: 2px solid #080b0f;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-md border border-terminal-line bg-terminal-panel shadow-panel;
+  }
+
+  .panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-terminal-line px-4 py-3;
+  }
+
+  .panel-title {
+    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-terminal-muted;
+  }
+
+  .kicker {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-terminal-faint;
+  }
+
+  .stat-value {
+    @apply font-mono text-2xl font-semibold tabular-nums tracking-tight text-terminal-text;
+  }
+
+  .field-label {
+    @apply mb-1 block font-mono text-[10px] uppercase tracking-[0.12em] text-terminal-muted;
+  }
+
+  .input {
+    @apply w-full rounded border border-terminal-line bg-terminal-bg px-2.5 py-2 font-mono text-[13px] text-terminal-text outline-none transition placeholder:text-terminal-faint focus:border-terminal-accentDim focus:ring-1 focus:ring-terminal-accentDim disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .select {
+    @apply input appearance-none pr-8;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] transition disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .btn-primary {
+    @apply btn border-terminal-accent/40 bg-terminal-accent/15 text-terminal-accent hover:border-terminal-accent/70 hover:bg-terminal-accent/25;
+  }
+
+  .btn-secondary {
+    @apply btn border-terminal-line bg-terminal-raised text-terminal-text hover:border-terminal-faint hover:bg-[#17202c];
+  }
+
+  .btn-ghost {
+    @apply btn border-transparent text-terminal-muted hover:bg-terminal-raised hover:text-terminal-text;
+  }
+
+  .btn-danger {
+    @apply btn border-terminal-danger/30 bg-terminal-danger/10 text-terminal-danger hover:border-terminal-danger/60 hover:bg-terminal-danger/20;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em];
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-left text-[12px];
+  }
+
+  .data-table thead th {
+    @apply sticky top-0 z-10 border-b border-terminal-line bg-terminal-panel px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-terminal-faint;
+  }
+
+  .data-table tbody td {
+    @apply border-b border-terminal-lineSoft px-3 py-2 align-top;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-terminal-raised/60;
+  }
+
+  .num {
+    @apply font-mono tabular-nums;
+  }
+
+  .link {
+    @apply text-terminal-accent underline decoration-terminal-accentDim underline-offset-2 hover:decoration-terminal-accent;
+  }
+
+  .divider {
+    @apply border-t border-terminal-line;
+  }
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #1e2a38;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #25d3a4;
+  border: 2px solid #080b0f;
+  box-shadow: 0 0 0 1px #25d3a4;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #25d3a4;
+  border: 2px solid #080b0f;
+  cursor: pointer;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(37, 211, 164, 0.35);
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}

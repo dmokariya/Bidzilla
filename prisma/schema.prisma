@@ -1,0 +1,179 @@
+// BidZilla relational schema — SQLite (local workstation, zero-infrastructure default).
+// Money is stored as INTEGER paise (1 INR = 100 paise) in BigInt columns: no float drift.
+// Percentages are stored as INTEGER basis points (1% = 100 bp).
+// SQLite has no native enums, so status/type fields are validated in TypeScript (src/lib/domain.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Canonical company directory. Companies can be buyers, suppliers, or both.
+model Company {
+  id              String   @id @default(cuid())
+  legalName       String
+  tradeName       String?
+  cin             String?  @unique
+  gstin           String?  @unique
+  city            String?
+  state           String?
+  website         String?
+  phone           String?
+  email           String?
+  address         String?
+  businessType    String? // MANUFACTURER | DISTRIBUTOR | TRADER | HOSPITAL | GOVERNMENT | OTHER
+  employeeEstimate String?
+  annualTurnoverBand String?
+  source          String? // e.g. "GOOGLE_PLACES" | "GOOGLE_CSE" | "MANUAL" | "[TEST_FIXTURE]"
+  sourceUri       String?
+  verified        Boolean  @default(false)
+  isBuyer         Boolean  @default(false)
+  isSupplier      Boolean  @default(false)
+  notes           String?
+  opportunities   Opportunity[]
+  evidence        EvidenceRecord[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([city, state])
+  @@index([gstin])
+  @@map("companies")
+}
+
+/// Master product catalog keyed by HS code (2/4/6/8 digit variants allowed).
+model Product {
+  id                   String   @id @default(cuid())
+  hsCode               String
+  title                String
+  category             String
+  description          String?
+  unit                 String   @default("unit")
+  isImportDependent    Boolean  @default(false)
+  typicalMarginBp      Int      @default(0)
+  domesticConsumptionTrend String? // GROWING | STABLE | DECLINING | UNKNOWN
+  tradeFlows           TradeFlow[]
+  opportunities        Opportunity[]
+  evidence             EvidenceRecord[]
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([hsCode])
+  @@index([category])
+  @@map("products")
+}
+
+/// Public procurement notices (CPPP / GeM / state portals).
+model Tender {
+  id                 String    @id @default(cuid())
+  tenderRefNumber    String    @unique
+  portalSource       String // CPPP | GEM | STATE_PORTAL | [TEST_FIXTURE]
+  issuingAuthority   String
+  title              String
+  description        String?
+  category           String?
+  state              String?
+  estimatedValuePaise BigInt?
+  emdPaise           BigInt?
+  submissionDeadline DateTime?
+  publishedAt        DateTime?
+  status             String    @default("ACTIVE") // ACTIVE | CLOSED | CANCELLED | CONVERTED
+  sourceUri          String?
+  rawPayload         String? // raw XML/RSS snippet for auditability
+  ingestedAt         DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  opportunity        Opportunity?
+  evidence           EvidenceRecord[]
+
+  @@index([submissionDeadline])
+  @@index([status])
+  @@map("tenders")
+}
+
+/// HS-code macro trade records (annual, bilateral, source-attributed).
+model TradeFlow {
+  id                String   @id @default(cuid())
+  productId         String?
+  hsCode            String
+  year              Int
+  tradeType         String // IMPORT | EXPORT
+  partnerCountryIso String
+  partnerCountryName String?
+  valueInrPaise     BigInt
+  quantity          Float?
+  unit              String?
+  sourceName        String
+  sourceUri         String?
+  capturedAt        DateTime @default(now())
+  product           Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([hsCode, year, tradeType, partnerCountryIso, sourceName])
+  @@index([hsCode, year, tradeType])
+  @@index([productId])
+  @@map("trade_flows")
+}
+
+/// Evaluated commercial lead. Scores and financials are computed by src/lib/math/engine.ts.
+model Opportunity {
+  id                        String   @id @default(cuid())
+  title                     String
+  opportunityType           String // TENDER | IMPORT_DISTRIBUTION | DOMESTIC_SUPPLY | EXPORT
+  status                    String   @default("DISCOVERED")
+  summary                   String?
+  primaryCompanyId          String?
+  productId                 String?
+  tenderId                  String?  @unique
+  hsCode                    String?
+  demandScore               Int      @default(0)
+  marginScore               Int      @default(0)
+  riskScore                 Int      @default(0)
+  overallScore              Int      @default(0)
+  scoreBreakdown            String? // JSON: factor inputs + weighted contributions
+  sellingPricePaise         BigInt?
+  landedCostPaise           BigInt   @default(0)
+  marginPctBp               Int      @default(0)
+  workingCapitalPaise       BigInt   @default(0)
+  monthlyUnits              Int      @default(0)
+  expectedMonthlyRevenuePaise BigInt?
+  annualisedValuePaise      BigInt?
+  assumptions               String? // JSON: full deterministic input snapshot
+  pipelineValuePaise        BigInt?  // expected contract/order value used for pipeline totals
+  primaryCompany            Company? @relation(fields: [primaryCompanyId], references: [id], onDelete: SetNull)
+  product                   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  tender                    Tender?  @relation(fields: [tenderId], references: [id], onDelete: SetNull)
+  evidence                  EvidenceRecord[] @relation("OpportunityEvidence")
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@index([status, overallScore])
+  @@index([hsCode])
+  @@map("opportunities")
+}
+
+/// Every claim shown in the UI must be backed by a citation row here.
+model EvidenceRecord {
+  id              String   @id @default(cuid())
+  opportunityId   String?
+  companyId       String?
+  tenderId        String?
+  productId       String?
+  claimText       String
+  dataSourceType  String // API_FEED | CSV_INGEST | MANUAL | DERIVED_CALCULATION | TEST_FIXTURE
+  sourceName      String?
+  sourceUri       String?
+  rawSnippet      String?
+  capturedAt      DateTime @default(now())
+  confidenceLevel String   @default("MEDIUM") // HIGH | MEDIUM | LOW
+  confidenceScore Int      @default(50)
+  opportunity     Opportunity? @relation("OpportunityEvidence", fields: [opportunityId], references: [id], onDelete: Cascade)
+  company         Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  tender          Tender?  @relation(fields: [tenderId], references: [id], onDelete: SetNull)
+  product         Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([opportunityId])
+  @@index([companyId])
+  @@map("evidence_records")
+}

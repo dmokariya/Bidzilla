@@ -1,0 +1,55 @@
+{
+  "name": "bidzilla",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BidZilla \u2014 local commercial intelligence & opportunity engine for Indian procurement and HS-code trade",
+  "scripts": {
+    "dev": "next dev -p 4444",
+    "predev": "prisma db push --skip-generate",
+    "build": "next build",
+    "start": "next start -p 4444",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:push": "prisma db push",
+    "db:generate": "prisma generate",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
+    "setup": "prisma db push && prisma generate",
+    "postinstall": "prisma generate",
+    "check": "npm run typecheck && npm test && npm run build",
+    "db:studio": "prisma studio",
+    "live:sync": "tsx scripts/live-sync.ts",
+    "live:watch": "tsx scripts/live-sync.ts --watch",
+    "setup:demo": "prisma db push && prisma generate && tsx prisma/seed.ts",
+    "backup": "bash scripts/backup-db.sh",
+    "health": "curl -s http://localhost:4444/api/health"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0",
+    "fast-xml-parser": "^4.5.0",
+    "lucide-react": "^0.468.0",
+    "next": "14.2.35",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "prisma": "5.22.0",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
