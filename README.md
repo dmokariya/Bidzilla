@@ -1,20 +1,24 @@
-# BidZilla — Commercial intelligence for Indian procurement and import trade
+# BidZilla — Tender, trade and buyer data priced into one bid decision
 
-> A local-first terminal that turns tenders, HS-code trade rows and company research into ranked opportunities, with every number traceable to its source.
+> A local terminal that turns public tenders, HS-code trade flows and company research into ranked opportunities, each figure traceable to its source.
 
-**Status:** Active — local single-user build, data refreshed on demand.
+**Status:** Active — single-analyst local build, nothing hosted, no users beyond me.
+
+## The problem
+
+A distributor deciding what to bid on, or what to import next, works from three disconnected places: a tender portal, a customs trade table, and a spreadsheet that computes margin. The portal is free and hostile to search. The trade data is public and arrives as HS codes that do not line up with the products actually sold. The spreadsheet is where the decision happens, and it is rebuilt per deal, so the assumptions behind last quarter's margin are gone.
+
+The commercial alternative is a subscription: a tender aggregator, a trade-intelligence terminal, a per-seat data product. Those give you a number and rarely the row behind it. On a container of healthcare consumables, a landed-cost error is large enough that "probably right" is not an input, and a bid prepared on a stale EMD figure wastes the preparation behind it.
+
+The question was whether one analyst on one laptop could get useful coverage of Indian procurement and import dependence without buying the terminal, and keep every figure answerable to a source.
 
 ## What it is
 
-BidZilla is a Next.js application that runs on `localhost:4444` against SQLite. It ingests Indian public procurement notices (Gujarat VMC and nProcure, central CPPP through the Pipeworx gateway), UN Comtrade HS-6 trade flows, DGCIS 8-digit CSV exports and OpenStreetMap business listings, then turns them into a pipeline of opportunities scored by a deterministic financial engine. Every opportunity carries citations — source name, URI, raw snippet, capture time and confidence — and stores the raw assumptions behind its financial result, so the number can be re-derived later. It is a single-analyst tool: no login, no hosted service, no multi-tenant story.
+A Next.js application on `localhost:4444` over SQLite. It ingests Gujarat VMC and nProcure notices, central CPPP through the Pipeworx gateway, UN Comtrade HS-6 flows, DGCIS 8-digit CSV exports and OpenStreetMap business listings, then scores opportunities with a deterministic financial engine. Every opportunity carries citations — source name, URI, raw snippet, capture time, confidence — and stores the assumptions behind its result, so a figure can be re-derived rather than trusted.
 
-The audience is me, deciding where to spend sourcing and bid effort in healthcare consumables and devices, but the model generalises to any HS-coded import category with public tender coverage.
+The commercial thesis is narrow: a tender says what a public buyer needs, an HS code says what the country already imports, and a buyer list says who could resell it. Put those on one screen and the question has an evidence trail rather than a hunch.
 
-## Why I built it
-
-Market intelligence usually arrives as a PDF whose numbers cannot be checked. I wanted the opposite: open a deal, see landed cost, margin, working capital and score recomputed from raw assumptions in front of me, and click through to the tender row or trade row that justified each input. The underlying question was whether one analyst on one machine could get useful coverage of Indian procurement and import dependence without buying a data terminal.
-
-The answer shaped the architecture as much as the features: if a source is unavailable, the adapter returns nothing and says why. A plausible-looking fake row is worse than an empty screen, because it silently corrupts every decision downstream.
+The working database holds **3,505** live tender rows (3,494 Gujarat and Vadodara, 11 central) and **2,947** Comtrade trade rows across four HS codes, with **0** fixture records. Six products, ten OSM-discovered companies, three scenario deals. It was built for sourcing work in healthcare consumables and devices and generalises to any HS-coded import category with public tender coverage. It is a single-analyst tool: no login, no hosted service, no multi-tenant story, and no revenue.
 
 ## How it works
 
@@ -31,47 +35,41 @@ app/ (9 screens + 18 route handlers)
 - **`src/lib/math/engine.ts`** is the core. Landed cost is CIF + BCD + SWS + port handling + additional duty; margin is selling price minus landed cost in basis points; working capital is the cash-conversion cycle against monthly COGS. The opportunity score weights eight factors (demand, revenue, margin, competition, entry, capital, repeat, risk) that must total 10,000 bp, and bands the result as PRIORITY (≥80), STRONG (≥65), WATCH (≥50) or PASS.
 - **Money is integer paise** (1 INR = 100 paise) and percentages are integer basis points. Intermediate products use `BigInt`; the only division is display formatting. `assertSafeInt` rejects anything else at the boundary.
 - **`src/lib/services/opportunities.ts`** re-parses the raw assumptions, reruns `evaluateDeal` and writes the result. Client-supplied scores and financials are never trusted, so a tampered browser cannot change a stored score.
-- **`prisma/schema.prisma`** holds six tables: companies, products, tenders, trade_flows, opportunities and evidence_records. Trade flows are unique on `(hs_code, year, trade_type, partner, source)` so a refresh replaces rather than duplicates.
+- **`prisma/schema.prisma`** holds six tables: companies, products, tenders, trade_flows, opportunities and evidence_records. Trade flows are unique on `(hs_code, year, trade_type, partner, source)`, so a refresh replaces rather than duplicates.
 - **Adapters** are grouped by family — `trade/comtrade.ts`, `trade/dgcis.ts`, `tenders/cppp.ts`, `tenders/pipeworx.ts`, `tenders/gujarat.ts`, `search/osm.ts`, `search/places.ts`, `search/cse.ts` — each reporting its own configuration state. Fixtures live in separate modules and are refused at the API unless `ALLOW_TEST_FIXTURES=true`.
 - **Screens** map one-to-one onto the work: dashboard and ranking, deal evaluator, pipeline board with an evidence drawer, product master, trade intelligence, central tender hunter, Gujarat desk, buyer discovery and company dossiers.
 
 ## Engineering log
 
-Everything below landed in one build commit (`691ff57`, 2026-11-17). I have split it by subsystem because that is how it was designed, not because it shipped in stages.
-
-**2026-11-17 — The financial core**
-- Integer-paise engine for landed cost, margin, working capital and the weighted score, with 24 unit tests in `engine.test.ts`.
-- Evaluator screen that recalculates live while the API recomputes from raw assumptions before saving.
-- Zod schemas and `EngineInputError` at every write boundary, so malformed money or basis points fail loudly.
-
-**2026-11-17 — Evidence and the pipeline**
-- Six-table Prisma schema with provenance, confidence level and confidence score on evidence rows.
-- Automatic `DERIVED_CALCULATION` citations for landed cost, margin, working capital and score on every created opportunity, plus linked-company/product/tender citations.
-- Kanban and list pipeline with an evidence drawer, raw-snippet expander and an audit citation on every stage change.
-
-**2026-11-17 — Live sources, with their limits stated**
-- Comtrade HS-6 adapter with a keyless capped preview; DGCIS 8-digit CSV ingest aggregated to HS-6.
-- Pipeworx gateway for central CPPP notices, and a Gujarat desk that reads VMC's full table and nProcure's public closing reports over a configurable 1–60 day window.
-- OpenStreetMap/Overpass buyer discovery with no key, optional Google Places/CSE, and manual entry/CSV import as the paths that always work.
-- 49 tests across the engine, CSV/RSS parsers, tender adapters and trade analytics.
-
-**2026-11-17 — Operating it**
-- `docs/STATUS.md`, `docs/DATA_SOURCES.md`, `docs/GUJARAT_TENDERS.md`, `docs/POWERSTATION.md` and `docs/PLAN.md` record what works, what does not, and why each source decision was made.
-- Health route, consistent SQLite backup script, manual live-sync worker, and lifecycle handed to a local switchboard rather than a loose `npm run dev`.
+**2026-11-17 — Build and acceptance test** (`691ff57`)
+- The whole system landed in one commit. Everything below shipped together and was split by subsystem afterwards, not released in stages.
+- Financial core: an integer-paise engine for landed cost, margin, working capital and the weighted score, with 24 unit tests, a Zod boundary at every write, and a server-side recomputation that ignores client-supplied numbers.
+- Evidence and pipeline: a six-table schema with provenance and confidence on every row; automatic `DERIVED_CALCULATION` citations for cost, margin, working capital and score; a Kanban and list pipeline whose stage changes write an audit citation.
+- Live sources: Comtrade HS-6 with a keyless capped preview, DGCIS CSV ingest aggregated to HS-6, Pipeworx for central CPPP, and a Gujarat desk reading VMC tables and nProcure closing reports over a configurable 1–60 day window; 49 tests in total.
+- Operating record: `docs/STATUS.md`, `docs/DATA_SOURCES.md` and `docs/PLAN.md` log what works, what does not, source pricing, and the acceptance run — including two HS codes that returned zero rows and stayed empty.
 
 ## Hard problems and how I solved them
 
-- **Floating-point money in a system that ranks deals.** A one-paisa drift changes a band boundary and therefore the pipeline order. I moved every value to integer paise and basis points, kept intermediates in `BigInt`, rounded half-away-from-zero exactly once, and wrote a sweep test that walks hundreds of CIF/BCD combinations asserting the integer invariants hold.
-- **Trusting the client for a number that gets persisted.** The evaluator recalculates in the browser for responsiveness, which invites tampering. The API ignores the posted evaluation entirely: it validates the assumptions, re-runs `evaluateDeal`, and stores only the server result, so the record is reproducible from its inputs.
-- **nProcure serves an incomplete TLS chain that Node rejects while the OS trust store accepts.** Disabling TLS verification globally would have been the easy fix. Instead one adapter shells out to `curl` with a fixed URL, an argument array and no shell, so the date can never become an injection vector, and every other request keeps full verification.
-- **The pressure to fabricate coverage.** nProcure's public closing report carries no title, EMD or value; OSM returns real businesses that may be hospitals rather than distributors. Rather than fill the gaps, those fields stay `null`, OSM results are marked LOW confidence and unverified, and the UI points at the official portal for confirmation. The system's usefulness comes from knowing which rows are weak.
+- **Floating-point money in a system that ranks deals.** A one-paisa drift changes a band boundary and therefore the pipeline order. Every value moved to integer paise and basis points, intermediates stay in `BigInt`, rounding happens half-away-from-zero exactly once, and a sweep test walks hundreds of CIF/BCD combinations asserting the invariants.
+- **Trusting the client for a number that gets persisted.** The evaluator recalculates in the browser for responsiveness, which invites tampering. The API ignores the posted evaluation: it validates the assumptions, re-runs `evaluateDeal`, and stores only the server result, so the record is reproducible from its inputs.
+- **nProcure serves an incomplete TLS chain that Node rejects while the OS trust store accepts.** Disabling TLS verification globally would have been the easy fix. Instead one adapter shells out to `curl` with a fixed URL, an argument array and no shell, so a date can never become an injection vector, and every other request keeps full verification.
+- **The pressure to fabricate coverage.** nProcure's public closing report carries no title, EMD or value; OSM returns real businesses that may be hospitals rather than distributors. Those fields stay `null`, OSM results are marked LOW confidence and unverified, and the UI points at the official portal. The system is useful because it says which rows are weak.
 
-## What I would do next
+## What it cost and what it returned
 
-- Add a real company-verification path (MCA/GST) instead of manual links and "status unknown".
-- Extract tender documents and run clause/EMD extraction with a human review queue, rather than linking PDFs.
-- Replace the closing-date window with a durable tender archive so deadline history is queryable.
-- Put authentication and TLS in front of the app before it ever leaves loopback.
+- **Money:** ₹0 per month for local use with manual tender XML, DGCIS CSV and keyless Comtrade. Optional buyer discovery is priced at roughly USD 6–10 per month for 100 Google Places searches. No subscription, paid credential or data contract was purchased.
+- **Time:** one recorded build day, 2026-11-17, from the first commit to the acceptance log in `docs/PLAN.md`.
+- **Revenue:** none. The app was not offered for sale, and no outside user has run it.
+- **What it returns:** 3,505 tenders and 2,947 trade rows addressable from one screen, a landed cost and margin recomputed from stored assumptions, and an evidence model that leaves weak rows weak instead of filling the gaps.
+- **Decision quality:** a deal that took an afternoon of spreadsheet work is priced in minutes, and the assumptions are stored, so the next one starts from a record rather than a blank sheet.
+- **Unknown:** whether any of it changes a bid outcome. The recommended next step in `docs/PLAN.md` is a buyer campaign against 10–20 qualified prospects. That has not been run, so the commercial return is still a hypothesis.
+
+## What I would do differently
+
+- Run that buyer campaign before writing another adapter. The supply side of the system is better covered than the demand side is proven.
+- Build the evidence capture UI for calls and site visits first. The model is only as good as the notes that go in, and today those notes need API inserts.
+- Pick one vertical and one HS chapter and go deep, instead of building the general case for every HS-coded category.
+- Put authentication and TLS in before a second user exists, not after the first one asks.
 
 ## Stack
 
