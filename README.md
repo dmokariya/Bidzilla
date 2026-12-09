@@ -98,5 +98,3 @@ npm run health      # only while the app is running
 Environment variables that matter: `DATABASE_URL`, `UN_COMTRADE_API_KEY` (optional), `UN_COMTRADE_PUBLIC_PREVIEW`, `TRADE_FX_USD_INR`, `PIPEWORX_ENABLED`, `PIPEWORX_API_KEY` (optional), `NOMINATIM_URL`, `OVERPASS_URL`, `GOOGLE_PLACES_API_KEY` / `GOOGLE_CSE_API_KEY` / `GOOGLE_CSE_ID` (optional paid), `LIVE_TRADE_HS_CODES`, `ALLOW_TEST_FIXTURES`. No credentials are committed.
 
 > This is a local research tool with no authentication. Keep it on loopback.
-
-Built with AI-assisted development under my direction.
